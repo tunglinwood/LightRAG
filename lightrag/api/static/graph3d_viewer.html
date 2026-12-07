@@ -59,6 +59,14 @@
     pointer-events: auto;
   }
 
+  /* .ui-overlay > * re-enables pointer events on children, which would let a
+     hidden panel's children keep intercepting clicks/drags over the area it
+     still occupies during its slide-out — disable hits for the whole subtree. */
+  .ui-overlay.hidden,
+  .ui-overlay.hidden * {
+    pointer-events: none !important;
+  }
+
   .top-bar {
     top: 0; left: 0; right: 0;
     padding: 24px 32px;
@@ -79,12 +87,11 @@
 
   .logo-icon {
     width: 64px; height: 64px;
-    background: linear-gradient(135deg, var(--color-accent), #a855f7);
-    border-radius: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 36px;
+    background: rgba(255, 255, 255, 0.92);
+    border-radius: 14px;
+    padding: 5px;
+    object-fit: contain;
+    flex-shrink: 0;
   }
 
   .stats {
@@ -94,6 +101,13 @@
     color: var(--color-text-muted);
   }
 
+  /* Stats live in the settings panel: a compact vertical stack. */
+  .settings-panel .stats {
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
   .stat-value {
     color: var(--color-accent);
     font-weight: 600;
@@ -101,6 +115,7 @@
   }
 
   .side-panel {
+    position: fixed;
     top: 80px; right: 24px;
     width: 320px;
     max-height: calc(100vh - 160px);
@@ -111,6 +126,20 @@
     padding: 20px;
     overflow-y: auto;
     transition: transform 0.3s ease, opacity 0.3s ease;
+  }
+
+  .side-panel.dragging {
+    transition: none;
+    user-select: none;
+  }
+
+  .panel-title {
+    cursor: grab;
+    user-select: none;
+  }
+
+  .side-panel.dragging .panel-title {
+    cursor: grabbing;
   }
 
   .side-panel.hidden {
@@ -171,7 +200,7 @@
 
   .settings-gear {
     position: fixed;
-    bottom: 24px; right: 24px;
+    bottom: 24px; left: 24px;
     z-index: 30;
     width: 48px; height: 48px;
     border-radius: 50%;
@@ -195,7 +224,7 @@
   }
 
   .settings-panel {
-    bottom: 80px; right: 24px;
+    bottom: 80px; left: 24px;
     width: 280px;
     max-height: calc(100vh - 100px);
     background: var(--color-surface);
@@ -306,6 +335,30 @@
 
   .qr-resize-handle:hover,
   .qr-resize-handle.resizing {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+
+  /* Resize grip for the Entity Details side panel's bottom-right corner.
+     Lives at root level (like the QR handle) so it stays pinned while the
+     panel's overflow-y content scrolls. */
+  .panel-resize-handle {
+    position: fixed;
+    width: 18px;
+    height: 18px;
+    background: var(--color-accent);
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    border-radius: 50%;
+    cursor: nwse-resize;
+    touch-action: none;
+    z-index: 31;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    opacity: 0.7;
+    transition: opacity 0.2s ease, transform 0.15s ease;
+  }
+
+  .panel-resize-handle:hover,
+  .panel-resize-handle.resizing {
     opacity: 1;
     transform: scale(1.2);
   }
@@ -484,35 +537,39 @@
     transform: translateY(0);
   }
 
-  /* Bottom-anchored news-stack ticker (replaces the old floating panel).
-     Fixed label on the left, vertical-rotating events on the right. */
+  /* Right-anchored query-log sidebar (replaces the old bottom ticker).
+     Fixed label header on top, vertical-rotating events below, newest at
+     the bottom. Sits below the floating panels (z-index 5 vs their 10) so
+     entity/insights panels and the QR chip stay on top. Runs full height:
+     the top bar is only a fading gradient with no content on the right. */
   .activation-log {
-    left: 0;
+    top: 0;
     right: 0;
     bottom: 0;
-    height: calc(30px * var(--ticker-scale, 1));
+    width: 300px;
     display: flex;
+    flex-direction: column;
     align-items: stretch;
     background: var(--color-surface);
     backdrop-filter: blur(20px);
-    border-top: 1px solid var(--color-border);
+    border-left: 1px solid var(--color-border);
     overflow: hidden;
-    z-index: 10;
+    z-index: 5;
   }
 
   .activation-log.hidden {
     display: none;
   }
 
-  /* Top-edge drag handle: pull up/down to change how many log lines show.
-     Anchored inside the bar; a slim 6px strip so it steals minimal line space. */
+  /* Left-edge drag handle: pull left/right to change the sidebar width.
+     Anchored inside the bar; a slim 6px strip so it steals minimal space. */
   .ticker-resize-handle {
     position: absolute;
     top: 0;
+    bottom: 0;
     left: 0;
-    right: 0;
-    height: 6px;
-    cursor: ns-resize;
+    width: 6px;
+    cursor: ew-resize;
     touch-action: none;
     z-index: 2;
   }
@@ -520,11 +577,11 @@
   .ticker-resize-handle::after {
     content: '';
     position: absolute;
-    top: 1.5px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 56px;
-    height: 3px;
+    top: 50%;
+    left: 1.5px;
+    transform: translateY(-50%);
+    width: 3px;
+    height: 56px;
     border-radius: 2px;
     background: var(--color-text-muted);
     opacity: 0.45;
@@ -541,7 +598,8 @@
     flex: 0 0 auto;
     display: flex;
     align-items: center;
-    padding: 0 18px;
+    justify-content: center;
+    padding: 12px 18px;
     background: var(--color-accent);
     color: #fff;
     font-size: calc(13px * var(--ticker-scale, 1));
@@ -555,7 +613,7 @@
     flex: 1;
     position: relative;
     overflow: hidden;
-    padding: 0 16px;
+    padding: 8px 14px;
     font-size: calc(12px * var(--ticker-scale, 1));
     font-family: var(--font-mono);
     /* Column stack anchored to the bottom: newest sits on the baseline,
@@ -565,31 +623,27 @@
     justify-content: flex-end;
   }
 
-  /* New item slides up into place; existing items rotate up and fade. */
+  /* New item slides up into place; overflow items fade out. Entries wrap to
+     as many lines as their content needs, so the slide-in is the only
+     height-dependent animation (translateY(100%) is the entry's own height). */
   @keyframes ticker-in {
     from { transform: translateY(100%); opacity: 0; }
     to   { transform: translateY(0);    opacity: 1; }
   }
-  @keyframes ticker-up {
-    from { transform: translateY(0); }
-    to   { transform: translateY(-100%); }
-  }
   @keyframes ticker-out {
-    from { transform: translateY(-100%); opacity: 1; }
-    to   { transform: translateY(-200%); opacity: 0; }
+    from { transform: translateY(0);    opacity: 1; }
+    to   { transform: translateY(-100%); opacity: 0; }
   }
 
   .log-entry {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: calc(30px * var(--ticker-scale, 1));
-    white-space: nowrap;
+    display: block;
+    padding: calc(4px * var(--ticker-scale, 1)) 0;
+    min-height: calc(30px * var(--ticker-scale, 1));
+    white-space: normal;
     overflow: hidden;
     flex: 0 0 auto;
     animation: ticker-in 0.3s ease;
   }
-  .log-entry.ticker-move { animation: ticker-up 0.3s ease forwards; }
   .log-entry.ticker-exit { animation: ticker-out 0.3s ease forwards; }
 
   /* Severity colors (text accents — no per-entry backgrounds in the ticker). */
@@ -602,18 +656,18 @@
   .log-timestamp {
     color: var(--color-text-muted);
     font-size: calc(10px * var(--ticker-scale, 1));
-    flex: 0 0 auto;
+    margin-right: 8px;
   }
 
-  .log-msg { overflow: hidden; text-overflow: ellipsis; }
+  .log-msg { display: inline; overflow-wrap: anywhere; }
   .log-msg strong { font-weight: 600; }
 
   .log-entities {
+    display: block;
     color: var(--color-text-muted);
     font-size: calc(10px * var(--ticker-scale, 1));
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    margin-top: 2px;
   }
   .log-entities span {
     display: inline;
@@ -1003,13 +1057,8 @@
 
 <div class="ui-overlay top-bar">
   <div class="logo">
-    <div class="logo-icon">⚡</div>
+    <img class="logo-icon" src="__API_BASE__/graph3d/gkcharger_logo.png" alt="GK Charger" draggable="false" />
     <span data-i18n="app.title">GK Brain Knowledge Graph</span>
-  </div>
-  <div class="stats">
-    <div><span data-i18n="stats.entities">Entities</span>: <span class="stat-value" id="stat-entities">—</span></div>
-    <div><span data-i18n="stats.edges">Edges</span>: <span class="stat-value" id="stat-edges">—</span></div>
-    <div><span data-i18n="stats.clusters">Clusters</span>: <span class="stat-value" id="stat-clusters">—</span></div>
   </div>
 </div>
 
@@ -1046,6 +1095,13 @@
 
 <div class="ui-overlay settings-panel hidden" id="settings-panel">
   <div class="panel-title" data-i18n="settings.title">Settings</div>
+
+  <div class="settings-section-title" data-i18n="settings.stats">Statistics</div>
+  <div class="stats">
+    <div><span data-i18n="stats.entities">Entities</span>: <span class="stat-value" id="stat-entities">—</span></div>
+    <div><span data-i18n="stats.edges">Edges</span>: <span class="stat-value" id="stat-edges">—</span></div>
+    <div><span data-i18n="stats.clusters">Clusters</span>: <span class="stat-value" id="stat-clusters">—</span></div>
+  </div>
 
   <div class="settings-section-title" data-i18n="settings.language">Language</div>
   <div class="lang-toggle">
@@ -1270,7 +1326,7 @@ function setTheme(theme) {
 }
 
 // ===== i18n (English/Chinese translation) =====
-const I18N_FALLBACK = {"en":{"app.title":"GK Brain Knowledge Graph","app.title.full":"GK Brain Knowledge Graph · 3D Galaxy","stats.entities":"Entities","stats.edges":"Edges","stats.clusters":"Clusters","panel.title":"Entity Details","panel.back":"← Back","panel.cluster":"Cluster","panel.clusterHoverHint":"Hover to highlight this cluster in the graph","panel.position":"Position","panel.connections":"Connections","panel.clusterInfo":"📊 Cluster Information","panel.selectEntity":"Select an entity to view cluster info","panel.keyEntities":"Key Entities","panel.noClusterAnalysis":"Detailed analysis not available for this cluster.","btn.insights":"Insights","btn.resetView":"Reset View","btn.toggleEdges":"Toggle Edges","btn.toggleLabels":"Toggle Labels","btn.toggleTitle":"Show Title","btn.toggleQr":"Show QR Code","btn.autoRotate":"Auto Rotate","btn.entityDetails":"Entity Details","btn.queryLog":"Query Log","btn.gkMobile":"GK充电宝移动端","btn.settings":"Settings","settings.title":"Settings","settings.language":"Language","settings.theme":"Theme","settings.brightness":"Node Brightness","settings.logScale":"Query Log Scale","logScale.title":"Query log size","settings.panels":"Panels","settings.view":"View","brightness.title":"Node brightness","query.title":"Query","query.placeholder":"Enter query to activate neurons…","query.ready":"Ready to query. Enter a search term above.","log.title":"🔍 Query Log","log.querying":"🔍 Querying","log.queryFailed":"❌ Query failed","log.noResults":"⚠️ Query returned no results","log.queryError":"❌ Query error","log.noEntities":"⚠️ No entities found in point cloud. Try a different query.","log.edgesCreated":"🔗 Created <strong>{count}</strong> activated edges with traffic flow","log.pulse":"✨ Neural Pulse activated for <strong>{count}</strong> entities ({color})","log.found":"✅ Found <strong>{entities}</strong> entities, <strong>{rels}</strong> relationships","log.monitoringOn":"🔄 Real-time activation monitoring enabled","log.replay":"🔁 Replay","log.dimmed":"(dimmed)","log.manualQuery":"🔍 Manual query","log.externalQuery":"🌐 External query","log.foundEntities":"✅ Found <strong>{count}</strong> entities","log.activated":"⚡ Activated <strong>{count}</strong> neurons","log.queued":"⏳ {count} more que{plural} queued…","log.monitoringOff":"⏸️ Real-time activation monitoring paused","log.rotateOn":"🔄 Auto-rotate enabled","log.rotateOff":"️ Auto-rotate disabled","log.insightsLoading":"📊 Loading research insights…","log.insightsLoaded":"✅ Research insights loaded","log.insightsFailed":"⚠️ Failed to load insights","log.more":"+{count} more","relationship.title":"Relationship","relationship.loading":"Loading…","relationship.weight":"Weight","insights.title":"🔬 Research Insights","insights.entities":"Entities","insights.relationships":"Relationships","insights.clusters":"Clusters","insights.avgConnections":"Avg Connections","insights.useCases":"📚 Research Use Cases","cluster.label":"Cluster {id}","cluster.internalEdges":"Internal Edges","loading.text":"Loading knowledge graph…","loading.failed":"Failed to load knowledge graph","loading.hint":"${t('loading.hint')}","gk.title":"使用GK充电宝移动端提问","gk.hint":"微信扫一扫,打开小程序提问","gk.qrAlt":"GK Charger mobile WeChat QR code","rel.notInLayout":"Not in 3D layout","rel.chipTitle":"Weight {weight} — click to view relationship","rel.weight":"Weight","entity.noDesc":"No description available.","lang.zh":"中文","lang.en":"English","theme.dark":"🌙 Dark","theme.light":"☀️ Light"},"zh":{"app.title":"GK大脑类神经元3D视图","app.title.full":"GK大脑类神经元3D视图","stats.entities":"实体","stats.edges":"关系","stats.clusters":"聚类","panel.title":"实体详情","panel.back":"← 返回","panel.cluster":"聚类","panel.clusterHoverHint":"悬停以在图中高亮该聚类","panel.position":"位置","panel.connections":"连接数","panel.clusterInfo":"📊 聚类信息","panel.selectEntity":"选择一个实体以查看聚类信息","panel.keyEntities":"关键实体","panel.noClusterAnalysis":"该聚类暂无详细分析。","btn.insights":"研究洞察","btn.resetView":"重置视图","btn.toggleEdges":"切换边线","btn.toggleLabels":"切换标签","btn.toggleTitle":"显示标题","btn.toggleQr":"显示二维码","btn.autoRotate":"自动旋转","btn.entityDetails":"实体详情","btn.queryLog":"查询日志","btn.gkMobile":"GK充电宝移动端","btn.settings":"设置","settings.title":"设置","settings.language":"语言","settings.theme":"主题","settings.brightness":"节点亮度","settings.logScale":"查询日志缩放","logScale.title":"查询日志大小","settings.panels":"面板","settings.view":"视图","brightness.title":"节点亮度","query.title":"查询","query.placeholder":"输入查询以激活神经元…","query.ready":"等待外部查询激活…","log.title":"🔍 查询日志","log.querying":"🔍 查询中","log.queryFailed":"❌ 查询失败","log.noResults":"⚠️ 查询无结果","log.queryError":"❌ 查询出错","log.noEntities":"⚠️ 点云中未找到实体,请尝试其他查询。","log.edgesCreated":"🔗 已创建 <strong>{count}</strong> 条带信息流的激活边","log.pulse":"✨ 神经脉冲已激活 <strong>{count}</strong> 个实体({color})","log.found":"✅ 找到 <strong>{entities}</strong> 个实体、<strong>{rels}</strong> 条关系","log.monitoringOn":"🔄 实时激活监控已开启","log.replay":" 回放","log.dimmed":"(暗色)","log.manualQuery":"🔍 手动查询","log.externalQuery":"🌐 外部查询","log.foundEntities":"✅ 找到 <strong>{count}</strong> 个实体","log.activated":"⚡ 已激活 <strong>{count}</strong> 个神经元","log.queued":"⏳ 还有 {count} 条查询排队中…","log.monitoringOff":"⏸️ 实时激活监控已暂停","log.rotateOn":" 自动旋转已开启","log.rotateOff":"️ 自动旋转已关闭","log.insightsLoading":"📊 正在加载研究洞察…","log.insightsLoaded":"✅ 研究洞察已加载","log.insightsFailed":"️ 洞察加载失败","log.more":"+{count} 更多","relationship.title":"关系","relationship.loading":"加载中…","relationship.weight":"权重","insights.title":"🔬 研究洞察","insights.entities":"实体","insights.relationships":"关系","insights.clusters":"聚类","insights.avgConnections":"平均连接数","insights.useCases":" 研究用例","cluster.label":"聚类 {id}","cluster.internalEdges":"内部边","loading.text":"正在加载知识图谱…","loading.failed":"知识图谱加载失败","loading.hint":"请确认已计算3D布局。","gk.title":"使用GK充电宝移动端提问","gk.hint":"微信扫一扫,打开小程序提问","gk.qrAlt":"GK充电宝移动端微信二维码","rel.notInLayout":"不在3D布局中","rel.chipTitle":"权重 {weight} — 点击查看关系","rel.weight":"权重","entity.noDesc":"暂无描述。","lang.zh":"中文","lang.en":"English","theme.dark":"🌙 深色","theme.light":"☀️ 浅色"}};
+const I18N_FALLBACK = {"en":{"app.title":"GK Brain Knowledge Graph","app.title.full":"GK Brain Knowledge Graph · 3D Galaxy","stats.entities":"Entities","stats.edges":"Edges","stats.clusters":"Clusters","panel.title":"Entity Details","panel.back":"← Back","panel.cluster":"Cluster","panel.clusterHoverHint":"Hover to highlight this cluster in the graph","panel.position":"Position","panel.connections":"Connections","panel.clusterInfo":"📊 Cluster Information","panel.selectEntity":"Select an entity to view cluster info","panel.keyEntities":"Key Entities","panel.noClusterAnalysis":"Detailed analysis not available for this cluster.","btn.insights":"Insights","btn.resetView":"Reset View","btn.toggleEdges":"Toggle Edges","btn.toggleLabels":"Toggle Labels","btn.toggleTitle":"Show Title","btn.toggleQr":"Show QR Code","btn.autoRotate":"Auto Rotate","btn.entityDetails":"Entity Details","btn.queryLog":"Query Log","btn.gkMobile":"GK充电宝移动端","btn.settings":"Settings","settings.title":"Settings","settings.stats":"Statistics","settings.language":"Language","settings.theme":"Theme","settings.brightness":"Node Brightness","settings.logScale":"Query Log Scale","logScale.title":"Query log size","settings.panels":"Panels","settings.view":"View","brightness.title":"Node brightness","query.title":"Query","query.placeholder":"Enter query to activate neurons…","query.ready":"Ready to query. Enter a search term above.","log.title":"🔍 Query Log","log.querying":"🔍 Querying","log.queryFailed":"❌ Query failed","log.noResults":"⚠️ Query returned no results","log.queryError":"❌ Query error","log.noEntities":"⚠️ No entities found in point cloud. Try a different query.","log.edgesCreated":"🔗 Created <strong>{count}</strong> activated edges with traffic flow","log.pulse":"✨ Neural Pulse activated for <strong>{count}</strong> entities ({color})","log.found":"✅ Found <strong>{entities}</strong> entities, <strong>{rels}</strong> relationships","log.monitoringOn":"🔄 Real-time activation monitoring enabled","log.replay":"🔁 Replay","log.dimmed":"(dimmed)","log.manualQuery":"🔍 Manual query","log.externalQuery":"🌐 External query","log.foundEntities":"✅ Found <strong>{count}</strong> entities","log.activated":"⚡ Activated <strong>{count}</strong> neurons","log.queued":"⏳ {count} more que{plural} queued…","log.monitoringOff":"⏸️ Real-time activation monitoring paused","log.rotateOn":"🔄 Auto-rotate enabled","log.rotateOff":"️ Auto-rotate disabled","log.insightsLoading":"📊 Loading research insights…","log.insightsLoaded":"✅ Research insights loaded","log.insightsFailed":"⚠️ Failed to load insights","log.more":"+{count} more","relationship.title":"Relationship","relationship.loading":"Loading…","relationship.weight":"Weight","insights.title":"🔬 Research Insights","insights.entities":"Entities","insights.relationships":"Relationships","insights.clusters":"Clusters","insights.avgConnections":"Avg Connections","insights.useCases":"📚 Research Use Cases","cluster.label":"Cluster {id}","cluster.internalEdges":"Internal Edges","loading.text":"Loading knowledge graph…","loading.failed":"Failed to load knowledge graph","loading.hint":"${t('loading.hint')}","gk.title":"使用GK充电宝移动端提问","gk.hint":"微信扫一扫,打开小程序提问","gk.qrAlt":"GK Charger mobile WeChat QR code","rel.notInLayout":"Not in 3D layout","rel.chipTitle":"Weight {weight} — click to view relationship","rel.weight":"Weight","entity.noDesc":"No description available.","lang.zh":"中文","lang.en":"English","theme.dark":"🌙 Dark","theme.light":"☀️ Light"},"zh":{"app.title":"GK大脑类神经元3D视图","app.title.full":"GK大脑类神经元3D视图","stats.entities":"实体","stats.edges":"关系","stats.clusters":"聚类","panel.title":"实体详情","panel.back":"← 返回","panel.cluster":"聚类","panel.clusterHoverHint":"悬停以在图中高亮该聚类","panel.position":"位置","panel.connections":"连接数","panel.clusterInfo":"📊 聚类信息","panel.selectEntity":"选择一个实体以查看聚类信息","panel.keyEntities":"关键实体","panel.noClusterAnalysis":"该聚类暂无详细分析。","btn.insights":"研究洞察","btn.resetView":"重置视图","btn.toggleEdges":"切换边线","btn.toggleLabels":"切换标签","btn.toggleTitle":"显示标题","btn.toggleQr":"显示二维码","btn.autoRotate":"自动旋转","btn.entityDetails":"实体详情","btn.queryLog":"查询日志","btn.gkMobile":"GK充电宝移动端","btn.settings":"设置","settings.title":"设置","settings.stats":"统计","settings.language":"语言","settings.theme":"主题","settings.brightness":"节点亮度","settings.logScale":"查询日志缩放","logScale.title":"查询日志大小","settings.panels":"面板","settings.view":"视图","brightness.title":"节点亮度","query.title":"查询","query.placeholder":"输入查询以激活神经元…","query.ready":"等待外部查询激活…","log.title":"🔍 查询日志","log.querying":"🔍 查询中","log.queryFailed":"❌ 查询失败","log.noResults":"⚠️ 查询无结果","log.queryError":"❌ 查询出错","log.noEntities":"⚠️ 点云中未找到实体,请尝试其他查询。","log.edgesCreated":"🔗 已创建 <strong>{count}</strong> 条带信息流的激活边","log.pulse":"✨ 神经脉冲已激活 <strong>{count}</strong> 个实体({color})","log.found":"✅ 找到 <strong>{entities}</strong> 个实体、<strong>{rels}</strong> 条关系","log.monitoringOn":"🔄 实时激活监控已开启","log.replay":" 回放","log.dimmed":"(暗色)","log.manualQuery":"🔍 手动查询","log.externalQuery":"🌐 外部查询","log.foundEntities":"✅ 找到 <strong>{count}</strong> 个实体","log.activated":"⚡ 已激活 <strong>{count}</strong> 个神经元","log.queued":"⏳ 还有 {count} 条查询排队中…","log.monitoringOff":"⏸️ 实时激活监控已暂停","log.rotateOn":" 自动旋转已开启","log.rotateOff":"️ 自动旋转已关闭","log.insightsLoading":"📊 正在加载研究洞察…","log.insightsLoaded":"✅ 研究洞察已加载","log.insightsFailed":"️ 洞察加载失败","log.more":"+{count} 更多","relationship.title":"关系","relationship.loading":"加载中…","relationship.weight":"权重","insights.title":"🔬 研究洞察","insights.entities":"实体","insights.relationships":"关系","insights.clusters":"聚类","insights.avgConnections":"平均连接数","insights.useCases":" 研究用例","cluster.label":"聚类 {id}","cluster.internalEdges":"内部边","loading.text":"正在加载知识图谱…","loading.failed":"知识图谱加载失败","loading.hint":"请确认已计算3D布局。","gk.title":"使用GK充电宝移动端提问","gk.hint":"微信扫一扫,打开小程序提问","gk.qrAlt":"GK充电宝移动端微信二维码","rel.notInLayout":"不在3D布局中","rel.chipTitle":"权重 {weight} — 点击查看关系","rel.weight":"权重","entity.noDesc":"暂无描述。","lang.zh":"中文","lang.en":"English","theme.dark":"🌙 深色","theme.light":"☀️ 浅色"}};
 
 let I18N = JSON.parse(JSON.stringify(I18N_FALLBACK));
 let currentLang = localStorage.getItem('graph3d_lang') || 'zh';
@@ -1508,10 +1564,9 @@ const IDLE_REPLAY_DELAY_MS = 30000;
 const REPLAY_CHECK_INTERVAL_MS = 5000;
 const REPLAY_DIM_FACTOR = 0.45;
 
-// Logging — bottom news-stack ticker. New items slide in at the bottom,
-// older ones rotate up and fade. Visible slots follow the bar height (the
-// top edge is draggable), so a taller bar shows more history. Keep a small
-// buffer so rapid bursts read.
+// Logging — right-sidebar news stack. New items slide in at the bottom,
+// older ones rotate up and fade. Visible slots follow the sidebar height,
+// so the scale slider (bigger rows) shows fewer of them.
 const TICKER_LINE_PX = 30; // row height at scale 1.0 — keep in sync with .log-entry
 const TICKER_BUFFER_MAX = 30;
 const TICKER_SCALE_KEY = 'graph3d_log_scale';
@@ -1527,25 +1582,17 @@ function tickerVisibleSlots() {
   return Math.max(1, Math.floor(height / tickerLinePx()));
 }
 
-// Push the scale into the panel's CSS variable and keep the bar height
-// coherent. Pass the current visible line count to keep that many lines
-// on screen (height follows the new line height); pass 0 to keep the
-// current pixel height and only re-clamp it.
-function applyTickerScale(preserveSlots) {
+// Push the scale into the panel's CSS variable. In the right-sidebar layout
+// the height is governed by top/bottom anchoring, so the visible line count
+// follows automatically from the scaled row height — no height to manage.
+function applyTickerScale() {
   const panel = document.getElementById('activation-log');
   if (!panel) return;
   panel.style.setProperty('--ticker-scale', String(tickerScale));
-  const clamp = (v) => Math.min(
-    Math.max(v, tickerLinePx()),
-    Math.max(tickerLinePx(), Math.round(window.innerHeight * 0.5))
-  );
-  const target = preserveSlots ? preserveSlots * tickerLinePx() : panel.clientHeight;
-  panel.style.height = `${clamp(Math.round(target))}px`;
 }
 
 function addLog(message, type = 'info', details = null) {
-  const logContent = document.getElementById('log-content');
-  const timestamp = new Date().toLocaleTimeString();
+  const logContent = document.getElementById('log-content');  const timestamp = new Date().toLocaleTimeString();
 
   const entry = document.createElement('div');
   entry.className = `log-entry log-${type}`;
@@ -1564,8 +1611,9 @@ function addLog(message, type = 'info', details = null) {
 
   logContent.appendChild(entry);
 
-  // Animate: newest slides in at the bottom, existing items rotate up,
-  // the one that falls off the top fades out.
+  // Animate: newest slides in at the bottom; anything that falls off the
+  // visible window fades out. Older entries reflow instantly (their wrapped
+  // heights differ, so a fixed "rotate up" distance is not defined).
   const visibleSlots = tickerVisibleSlots();
   const items = Array.from(logContent.querySelectorAll('.log-entry'));
   items.forEach((el, idx) => {
@@ -1575,10 +1623,6 @@ function addLog(message, type = 'info', details = null) {
       void el.offsetWidth; // restart animation
       el.classList.add('ticker-exit');
       el.addEventListener('animationend', () => el.remove(), { once: true });
-    } else if (fromBottom > 0) {
-      void el.offsetWidth;
-      el.classList.add('ticker-move');
-      el.addEventListener('animationend', () => el.classList.remove('ticker-move'), { once: true });
     }
   });
 
@@ -1587,6 +1631,9 @@ function addLog(message, type = 'info', details = null) {
     logContent.removeChild(logContent.firstChild);
   }
 }
+
+// Debug/testing hook: the module scope hides addLog from the console.
+window.graph3dAddLog = addLog;
 
 function formatEntityList(entities, maxShow = 10) {
   const shown = entities.slice(0, maxShow);
@@ -2718,12 +2765,10 @@ const logScaleValue = document.getElementById('log-scale-value');
 logScaleSlider.value = String(tickerScale);
 logScaleValue.textContent = `${Math.round(tickerScale * 100)}%`;
 logScaleSlider.addEventListener('input', () => {
-  // Capture the visible line count at the outgoing scale before switching
-  const slots = tickerVisibleSlots();
   tickerScale = parseFloat(logScaleSlider.value) || 1;
   localStorage.setItem(TICKER_SCALE_KEY, String(tickerScale));
   logScaleValue.textContent = `${Math.round(tickerScale * 100)}%`;
-  applyTickerScale(slots);
+  applyTickerScale();
 });
 
 // Entity Details toggle button
@@ -2740,6 +2785,159 @@ document.getElementById('btn-entity-details').addEventListener('click', () => {
     clearHighlightEdge();
   }
 });
+
+// Drag the Entity Details panel by its title bar, resize via the bottom-right
+// grip (position and size persist per viewer)
+(() => {
+  const dragPanel = document.getElementById('side-panel');
+  const dragHandle = dragPanel.querySelector('.panel-title');
+  const PANEL_POS_KEY = 'graph3d_panel_pos';
+  const MIN_PANEL_W = 260;
+  const MIN_PANEL_H = 200;
+  let dragState = null;
+
+  const applyPanelPos = (x, y) => {
+    dragPanel.style.left = `${x}px`;
+    dragPanel.style.top = `${y}px`;
+    dragPanel.style.right = 'auto';
+  };
+
+  // Bottom-right resize grip: root-level so panel scrolling can't carry it away
+  const resizeGrip = document.createElement('div');
+  resizeGrip.className = 'panel-resize-handle';
+  resizeGrip.style.display = 'none';
+  document.body.appendChild(resizeGrip);
+
+  const syncGrip = () => {
+    const hidden = dragPanel.classList.contains('hidden');
+    if (hidden) {
+      resizeGrip.style.display = 'none';
+      return;
+    }
+    const rect = dragPanel.getBoundingClientRect();
+    resizeGrip.style.display = 'block';
+    resizeGrip.style.left = `${rect.right - 22}px`;
+    resizeGrip.style.top = `${rect.bottom - 22}px`;
+  };
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(PANEL_POS_KEY) || 'null');
+    if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+      applyPanelPos(saved.x, saved.y);
+    }
+    if (saved && Number.isFinite(saved.w) && Number.isFinite(saved.h)
+        && saved.w >= MIN_PANEL_W && saved.h >= MIN_PANEL_H) {
+      applyPanelSize(saved.w, saved.h);
+    }
+  } catch (e) { /* corrupt saved position: keep the default placement */ }
+
+  function applyPanelSize(w, h) {
+    // The default max-height (100vh - 160px) would fight an explicit height:
+    // once the user takes over sizing, only the viewport bounds the height.
+    dragPanel.style.maxHeight = 'calc(100vh - 32px)';
+    dragPanel.style.width = `${w}px`;
+    dragPanel.style.height = `${h}px`;
+  }
+
+  const persistPanel = () => {
+    try {
+      const w = parseFloat(dragPanel.style.width) || 0;
+      const h = parseFloat(dragPanel.style.height) || 0;
+      // Untouched axes are stored as null so a pure resize never snaps a
+      // never-dragged panel to (0,0); Number.isFinite(null) is false, so the
+      // restore guard below skips them.
+      const x = parseFloat(dragPanel.style.left);
+      const y = parseFloat(dragPanel.style.top);
+      localStorage.setItem(PANEL_POS_KEY, JSON.stringify({
+        x: Number.isFinite(x) ? x : null,
+        y: Number.isFinite(y) ? y : null,
+        // Omit size until the user has resized once, so a pure drag never
+        // snapshots the auto-sized (0) dimensions.
+        ...(w >= MIN_PANEL_W && h >= MIN_PANEL_H ? { w, h } : {}),
+      }));
+    } catch (err) { /* storage unavailable: drag still works, just not persisted */ }
+  };
+
+  dragHandle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const rect = dragPanel.getBoundingClientRect();
+    dragState = { offsetX: e.clientX - rect.left, offsetY: e.clientY - rect.top };
+    dragPanel.classList.add('dragging');
+    try {
+      dragHandle.setPointerCapture(e.pointerId);
+    } catch (err) { /* synthetic or stale pointer: moves still track via the move listener */ }
+    e.preventDefault();
+  });
+
+  dragHandle.addEventListener('pointermove', (e) => {
+    if (!dragState) return;
+    // Keep at least a grip-width of the panel on screen in each direction
+    const minX = -(dragPanel.offsetWidth - 120);
+    const minY = 0;
+    const maxX = window.innerWidth - 120;
+    const maxY = window.innerHeight - 80;
+    const x = Math.min(Math.max(e.clientX - dragState.offsetX, minX), maxX);
+    const y = Math.min(Math.max(e.clientY - dragState.offsetY, minY), maxY);
+    applyPanelPos(x, y);
+    syncGrip();
+  });
+
+  const endDrag = (e) => {
+    if (!dragState) return;
+    dragState = null;
+    dragPanel.classList.remove('dragging');
+    persistPanel();
+  };
+
+  dragHandle.addEventListener('pointerup', endDrag);
+  dragHandle.addEventListener('pointercancel', endDrag);
+
+  // Resize from the bottom-right corner
+  let resizeState = null;
+
+  resizeGrip.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = dragPanel.getBoundingClientRect();
+    resizeState = { startW: rect.width, startH: rect.height, startX: e.clientX, startY: e.clientY };
+    resizeGrip.classList.add('resizing');
+    try {
+      resizeGrip.setPointerCapture(e.pointerId);
+    } catch (err) { /* synthetic pointer: moves still track */ }
+  });
+
+  resizeGrip.addEventListener('pointermove', (e) => {
+    if (!resizeState) return;
+    const maxW = window.innerWidth - 16;
+    const maxH = window.innerHeight - 16;
+    const w = Math.min(Math.max(resizeState.startW + e.clientX - resizeState.startX, MIN_PANEL_W), maxW);
+    const h = Math.min(Math.max(resizeState.startH + e.clientY - resizeState.startY, MIN_PANEL_H), maxH);
+    applyPanelSize(w, h);
+    syncGrip();
+  });
+
+  const endResize = () => {
+    if (!resizeState) return;
+    resizeState = null;
+    resizeGrip.classList.remove('resizing');
+    persistPanel();
+  };
+
+  resizeGrip.addEventListener('pointerup', endResize);
+  resizeGrip.addEventListener('pointercancel', endResize);
+
+  // Keep the grip pinned to the corner: the panel's auto height moves its
+  // bottom edge whenever content is rendered, not only when scrolled. The
+  // class watch reveals/hides the grip when the panel is toggled without any
+  // content change.
+  dragPanel.addEventListener('scroll', syncGrip, { passive: true });
+  new MutationObserver(syncGrip).observe(dragPanel, {
+    childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'style'],
+  });
+  window.addEventListener('resize', syncGrip);
+  syncGrip();
+})();
 
 // Back button for relationship drill-down navigation
 document.getElementById('panel-back').addEventListener('click', () => {
@@ -2774,63 +2972,64 @@ document.getElementById('btn-query-log').addEventListener('click', () => {
   btn.style.opacity = panel.classList.contains('hidden') ? '0.5' : '1';
 });
 
-// Query Log ticker height: drag the top-edge handle up/down to show more or
-// fewer rotating lines. Same pointer-event pattern as the title QR drag/resize.
-// Height is persisted as scale-1.0 "base" pixels so the scale slider doesn't
-// change how many lines a saved height means.
+// Query Log sidebar width: drag the left-edge handle left/right to widen or
+// narrow the bar. Same pointer-event pattern as the title QR drag/resize.
+// Width is persisted in plain pixels (the scale slider only affects the
+// row height and fonts, not the sidebar width).
 (function initTickerResize() {
   const panel = document.getElementById('activation-log');
   const handle = document.getElementById('ticker-resize-handle');
   if (!panel || !handle) return;
 
-  const HEIGHT_KEY = 'graph3d_log_height';
-  const clampHeight = (h) => Math.min(
-    Math.max(h, tickerLinePx()),
-    Math.max(tickerLinePx(), Math.round(window.innerHeight * 0.5))
+  const WIDTH_KEY = 'graph3d_log_width';
+  const clampWidth = (w) => Math.min(
+    Math.max(w, 220),
+    Math.max(220, Math.round(window.innerWidth * 0.5))
   );
 
-  function setHeight(h, persist) {
-    const clamped = clampHeight(Math.round(h));
-    panel.style.height = `${clamped}px`;
-    if (persist) localStorage.setItem(HEIGHT_KEY, String(Math.round(clamped / tickerScale)));
+  function setWidth(w, persist) {
+    const clamped = clampWidth(Math.round(w));
+    panel.style.width = `${clamped}px`;
+    if (persist) localStorage.setItem(WIDTH_KEY, String(clamped));
   }
 
-  // Restore saved scale first so the height restore lands at the right size
+  // Restore saved scale first so restored geometry lands at the right size
   const savedScale = parseFloat(localStorage.getItem(TICKER_SCALE_KEY) || '');
   if (Number.isFinite(savedScale)) {
     tickerScale = Math.min(TICKER_SCALE_MAX, Math.max(TICKER_SCALE_MIN, savedScale));
   }
   panel.style.setProperty('--ticker-scale', String(tickerScale));
 
-  // Restore saved height (stored in scale-1.0 base pixels) before the first
-  // events land
-  const saved = parseInt(localStorage.getItem(HEIGHT_KEY) || '', 10);
-  if (Number.isFinite(saved)) setHeight(saved * tickerScale, false);
+  // Restore saved width before the first events land
+  const saved = parseInt(localStorage.getItem(WIDTH_KEY) || '', 10);
+  if (Number.isFinite(saved)) setWidth(saved, false);
 
   let resizing = false;
   handle.addEventListener('pointerdown', (e) => {
     resizing = true;
-    handle.setPointerCapture(e.pointerId);
+    try {
+      handle.setPointerCapture(e.pointerId);
+    } catch (err) { /* synthetic pointer: moves still track */ }
     handle.classList.add('resizing');
     e.preventDefault();
     e.stopPropagation();
   });
   handle.addEventListener('pointermove', (e) => {
     if (!resizing) return;
-    // Bar is anchored to bottom:0 — its top edge follows the pointer's Y.
-    setHeight(window.innerHeight - e.clientY, false);
+    // Bar is anchored to right:0 — its left edge follows the pointer's X.
+    setWidth(window.innerWidth - e.clientX, false);
   });
   function endResize() {
     if (!resizing) return;
     resizing = false;
     handle.classList.remove('resizing');
-    localStorage.setItem(HEIGHT_KEY, String(Math.round(panel.clientHeight / tickerScale)));
+    localStorage.setItem(WIDTH_KEY, String(Math.round(panel.clientWidth)));
   }
   handle.addEventListener('pointerup', endResize);
   handle.addEventListener('pointercancel', endResize);
 
-  // Keep the saved height within bounds if the window shrinks
-  window.addEventListener('resize', () => setHeight(panel.clientHeight, false));
+  // Keep the saved width within bounds if the window shrinks
+  window.addEventListener('resize', () => setWidth(panel.clientWidth, false));
 })();
 
 // GK Charger mobile QR modal

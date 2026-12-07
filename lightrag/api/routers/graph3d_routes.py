@@ -145,6 +145,14 @@ def create_graph3d_routes(rag, api_key: Optional[str] = None):
             raise HTTPException(status_code=404, detail="QR code image not found.")
         return FileResponse(img_path, media_type="image/jpeg")
 
+    @router.get("/graph3d/gkcharger_logo.png", include_in_schema=False)
+    async def graph3d_gkcharger_logo():
+        """Serve the GK Charger logo image used in the 3D viewer top bar."""
+        img_path = Path(__file__).parent.parent / "static" / "gkcharger_logo.png"
+        if not img_path.exists():
+            raise HTTPException(status_code=404, detail="Logo image not found.")
+        return FileResponse(img_path, media_type="image/png")
+
     @router.get("/graph3d/i18n.json", include_in_schema=False)
     async def graph3d_i18n_json():
         """Serve the viewer i18n translation mapping (en/zh)."""
